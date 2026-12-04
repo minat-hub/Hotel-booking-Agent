@@ -1,10 +1,3 @@
-"""Daily scheduled hotel monitor and email digest sender.
-
-It can run independently of the main application.
-Run with ``uv run python automation.py`` and keep the process running.
-"""
-"""Daily hotel collection and email digest workflow shared with the in-app scheduler."""
-
 from __future__ import annotations
 
 import argparse
@@ -27,6 +20,12 @@ from tzlocal import get_localzone
 from hotel_agents import HotelResearchCrew, SearchCriteria
 from report_store import get_setting, save_report
 
+"""Daily scheduled hotel monitor and email digest sender.
+
+It can run independently of the main application.
+Run with ``uv run python automation.py`` and keep the process running.
+"""
+"""Daily hotel collection and email digest workflow shared with the in-app scheduler."""
 
 PROJECT_DIR = Path(__file__).resolve().parent
 load_dotenv(PROJECT_DIR / ".env")

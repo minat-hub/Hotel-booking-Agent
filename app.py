@@ -286,7 +286,7 @@ with st.sidebar:
                 "and saved recipient, then try again."
             )
     st.caption(
-        "The scheduler runs inside StayScout. "
+        "The daily scheduler runs inside StayScout "
         "LaunchAgent setup is needed. Keep this app process running and the computer awake."
     )
 
