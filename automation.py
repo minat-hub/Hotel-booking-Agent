@@ -1,5 +1,6 @@
 """Daily scheduled hotel monitor and email digest sender.
 
+It can run independently of the main application.
 Run with ``uv run python automation.py`` and keep the process running.
 """
 """Daily hotel collection and email digest workflow shared with the in-app scheduler."""
