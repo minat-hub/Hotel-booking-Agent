@@ -22,6 +22,7 @@ from browserbase import _page_matches_destination
 from kayak import _apply_dates_and_adults, _choose_city_option
 from automation import load_settings
 from report_store import get_recent_reports, get_setting, save_report, set_setting
+from scheduler_service import DailySchedulerService
 
 
 class OfferAnalysisAgentTests(unittest.TestCase):
@@ -164,6 +165,60 @@ class OfferAnalysisAgentTests(unittest.TestCase):
         self.assertEqual(settings.daily_time, "09:30")
         self.assertEqual(settings.timezone.key, "America/Toronto")
         self.assertEqual(settings.email_to, "recipient@example.com")
+
+    def test_in_app_daily_scheduler_starts_idempotently_and_can_stop(self):
+        class FakeJob:
+            next_run_time = "next-run"
+
+        class FakeScheduler:
+            instances = []
+
+            def __init__(self, timezone):
+                self.timezone = timezone
+                self.running = False
+                self.jobs = {}
+                self.start_calls = 0
+                self.__class__.instances.append(self)
+
+            def add_job(self, func, **kwargs):
+                self.jobs[kwargs["id"]] = FakeJob()
+
+            def start(self):
+                self.running = True
+                self.start_calls += 1
+
+            def get_job(self, job_id):
+                return self.jobs.get(job_id)
+
+            def shutdown(self, wait=False):
+                self.running = False
+
+        settings = SimpleNamespace(
+            daily_time="09:30",
+            timezone="America/Toronto",
+        )
+        service = DailySchedulerService()
+        with patch("scheduler_service.BackgroundScheduler", FakeScheduler):
+            first = service.start(settings)
+            second = service.start(settings)
+            service.stop()
+
+        self.assertTrue(first["running"])
+        self.assertEqual(first["next_run"], "next-run")
+        self.assertTrue(second["running"])
+        self.assertEqual(len(FakeScheduler.instances), 1)
+        self.assertEqual(FakeScheduler.instances[0].start_calls, 1)
+        self.assertFalse(service.status()["running"])
+
+    def test_in_app_scheduler_autostart_respects_pause_setting(self):
+        service = DailySchedulerService()
+        with patch("scheduler_service.get_setting", return_value="false"), patch(
+            "scheduler_service.load_settings", side_effect=AssertionError("must remain paused")
+        ):
+            status = service.start_if_enabled()
+
+        self.assertFalse(status["running"])
+        self.assertIsNone(status["error"])
 
     def test_local_coordinator_returns_only_allowlisted_json_action(self):
         response_body = json.dumps(

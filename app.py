@@ -11,8 +11,10 @@ from email_validator import EmailNotValidError, validate_email
 
 from hotel_agents import HotelResearchCrew, LocalDecisionAgent, SearchCriteria
 from report_store import get_recent_reports, get_setting, set_setting
+from scheduler_service import daily_scheduler
 
 load_dotenv()
+schedule_status = daily_scheduler.start_if_enabled()
 
 st.set_page_config(
     page_title="StayScout | Hotel Research",
@@ -256,7 +258,37 @@ with st.sidebar:
             st.error(f"Enter a valid email address: {exc}")
         else:
             set_setting("report_to_email", normalized_recipient)
+            schedule_status = daily_scheduler.start_if_enabled()
             st.success(f"Daily reports will be sent to {normalized_recipient}.")
+
+    st.subheader("Daily hotel monitor")
+    schedule_status = daily_scheduler.status() if schedule_status.get("running") else schedule_status
+    if schedule_status.get("running"):
+        next_run = schedule_status.get("next_run")
+        next_run_text = next_run.astimezone().strftime("%b %d at %I:%M %p %Z") if next_run else "scheduled"
+        st.success(f"Daily collection is on. Next run: {next_run_text}.")
+        if st.button("Pause daily monitor", use_container_width=True):
+            daily_scheduler.stop()
+            set_setting("daily_scheduler_enabled", "false")
+            st.rerun()
+    else:
+        if schedule_status.get("error"):
+            st.warning(f"Daily monitor is not configured: {schedule_status['error']}")
+        else:
+            st.info("Daily monitor is paused.")
+        if st.button("Start daily monitor", type="primary", use_container_width=True):
+            set_setting("daily_scheduler_enabled", "true")
+            schedule_status = daily_scheduler.start_if_enabled()
+            if schedule_status.get("running"):
+                st.rerun()
+            st.error(
+                "Could not start the daily monitor. Check the required .env settings "
+                "and saved recipient, then try again."
+            )
+    st.caption(
+        "The scheduler runs inside StayScout. "
+        "LaunchAgent setup is needed. Keep this app process running and the computer awake."
+    )
 
     st.divider()
     decision_agent = LocalDecisionAgent()
@@ -345,7 +377,7 @@ if submitted:
             st.markdown(f"### Live results for {criteria.description}")
             st.caption(f"Agent-selected ranking: {result.ranking_choice}")
             with st.container(border=True):
-                st.subheader("AI research summary")
+                st.subheader("Research summary")
                 st.markdown(result.summary)
                 st.caption(
                     "The summary is assembled from verified listing fields. "

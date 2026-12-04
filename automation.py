@@ -2,6 +2,7 @@
 
 Run with ``uv run python automation.py`` and keep the process running.
 """
+"""Daily hotel collection and email digest workflow shared with the in-app scheduler."""
 
 from __future__ import annotations
 
