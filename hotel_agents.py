@@ -307,7 +307,7 @@ class RecommendationAgent:
 
 
 class SummaryAgent:
-    """Creates a factual, deterministic digest from extracted hotel offers."""
+    """Creates a factual, deterministic digest from extracted hotel offers. This is not a generative summary; it does not invent listing facts."""
 
     name = "Daily digest writer"
 
