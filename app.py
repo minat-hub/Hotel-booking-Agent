@@ -293,7 +293,7 @@ with st.sidebar:
     st.divider()
     decision_agent = LocalDecisionAgent()
     st.caption(
-        f"Agent coordinator: local Ollama model `{decision_agent.model}`. "
+        f"Agent coordinator: local Ollama model {decision_agent.model}. "
     )
 
 with st.form("hotel_search", border=True):
