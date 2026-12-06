@@ -6,7 +6,7 @@ import os
 import smtplib
 import ssl
 from dataclasses import dataclass
-from datetime import date, datetime, tzinfo
+from datetime import date, datetime, timedelta, tzinfo
 from email.message import EmailMessage
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -42,6 +42,7 @@ class Settings:
     location: str
     check_in: date
     check_out: date
+    rolling_dates: bool
     adults: int
     daily_time: str
     timezone: tzinfo
@@ -63,8 +64,26 @@ def _required(name: str) -> str:
 def load_settings() -> Settings:
     browserbase_key = _required("BROWSERBASE_API_KEY")
     location = _required("WATCH_LOCATION")
-    check_in = date.fromisoformat(_required("WATCH_CHECK_IN"))
-    check_out = date.fromisoformat(_required("WATCH_CHECK_OUT"))
+    # Unless both dates are explicitly configured, roll the default dates forward
+    # on every run: check in tomorrow and check out three days from today.
+    fixed_dates_enabled = os.environ.get("WATCH_USE_FIXED_DATES", "false").strip().casefold() in {
+        "1", "true", "yes", "on"
+    }
+    configured_check_in = os.environ.get("WATCH_CHECK_IN", "").strip()
+    configured_check_out = os.environ.get("WATCH_CHECK_OUT", "").strip()
+    rolling_dates = not fixed_dates_enabled
+    if fixed_dates_enabled:
+        if not (configured_check_in and configured_check_out):
+            raise ValueError(
+                "Set both WATCH_CHECK_IN and WATCH_CHECK_OUT when "
+                "WATCH_USE_FIXED_DATES=true."
+            )
+        check_in = date.fromisoformat(configured_check_in)
+        check_out = date.fromisoformat(configured_check_out)
+    else:
+        today = date.today()
+        check_in = today + timedelta(days=1)
+        check_out = today + timedelta(days=3)
     if check_out <= check_in:
         raise ValueError("WATCH_CHECK_OUT must be later than WATCH_CHECK_IN.")
 
@@ -72,7 +91,10 @@ def load_settings() -> Settings:
     if not 1 <= adults <= 10:
         raise ValueError("WATCH_ADULTS must be between 1 and 10.")
 
-    daily_time = os.environ.get("DAILY_RUN_TIME", "09:00").strip()
+    daily_time = (
+        get_setting("daily_run_time")
+        or os.environ.get("DAILY_RUN_TIME", "09:00")
+    ).strip()
     try:
         run_at = datetime.strptime(daily_time, "%H:%M")
     except ValueError as exc:
@@ -109,6 +131,7 @@ def load_settings() -> Settings:
         location=location,
         check_in=check_in,
         check_out=check_out,
+        rolling_dates=rolling_dates,
         adults=adults,
         daily_time=run_at.strftime("%H:%M"),
         timezone=timezone,
@@ -144,6 +167,25 @@ def send_summary_email(summary: str, settings: Settings) -> None:
             server.send_message(message)
 
 
+def build_monitoring_criteria(
+    settings: Settings, today: date | None = None
+) -> SearchCriteria:
+    """Build this run's search criteria, rolling default dates forward daily."""
+    if settings.rolling_dates:
+        run_date = today or date.today()
+        check_in = run_date + timedelta(days=1)
+        check_out = run_date + timedelta(days=3)
+    else:
+        check_in = settings.check_in
+        check_out = settings.check_out
+    return SearchCriteria(
+        location=settings.location,
+        check_in=check_in,
+        check_out=check_out,
+        adults=settings.adults,
+    )
+
+
 def run_monitoring_cycle(settings: Settings | None = None) -> str:
     settings = settings or load_settings()
     os.environ["BROWSERBASE_API_KEY"] = settings.browserbase_api_key
@@ -151,12 +193,7 @@ def run_monitoring_cycle(settings: Settings | None = None) -> str:
     model_ready, model_status = crew.decision_agent.is_available()
     if not model_ready:
         raise RuntimeError(f"Local agent model is unavailable: {model_status}")
-    criteria = SearchCriteria(
-        location=settings.location,
-        check_in=settings.check_in,
-        check_out=settings.check_out,
-        adults=settings.adults,
-    )
+    criteria = build_monitoring_criteria(settings)
     logger.info("Starting scheduled hotel scan for %s", criteria.description)
     result = crew.run(
         criteria,

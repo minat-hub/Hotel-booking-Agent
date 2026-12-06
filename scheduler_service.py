@@ -28,7 +28,20 @@ class DailySchedulerService:
         settings = settings or load_settings()
         with self._lock:
             if self._scheduler and self._scheduler.running:
+                hour, minute = map(int, settings.daily_time.split(":"))
+                trigger = CronTrigger(
+                    hour=hour,
+                    minute=minute,
+                    timezone=settings.timezone,
+                )
                 job = self._scheduler.get_job("daily-hotel-monitor")
+                if job:
+                    job = self._scheduler.modify_job(
+                        "daily-hotel-monitor", args=[settings]
+                    )
+                    job = self._scheduler.reschedule_job(
+                        "daily-hotel-monitor", trigger=trigger
+                    )
                 return {
                     "running": True,
                     "next_run": job.next_run_time if job else None,

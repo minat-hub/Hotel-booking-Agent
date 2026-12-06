@@ -3,7 +3,7 @@ import json
 import tempfile
 import unittest
 from dataclasses import asdict
-from datetime import date
+from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.request import Request
@@ -20,7 +20,7 @@ from hotel_agents import (
 )
 from browserbase import _page_matches_destination
 from kayak import _apply_dates_and_adults, _choose_city_option
-from automation import load_settings
+from automation import build_monitoring_criteria, load_settings
 from report_store import get_recent_reports, get_setting, save_report, set_setting
 from scheduler_service import DailySchedulerService
 
@@ -166,6 +166,62 @@ class OfferAnalysisAgentTests(unittest.TestCase):
         self.assertEqual(settings.timezone.key, "America/Toronto")
         self.assertEqual(settings.email_to, "recipient@example.com")
 
+    def test_scheduler_settings_default_to_rolling_dates_and_saved_time(self):
+        configured = {
+            "BROWSERBASE_API_KEY": "test-browser-key",
+            "WATCH_LOCATION": "Toronto, Ontario, Canada",
+            "WATCH_CHECK_IN": "2026-12-10",
+            "WATCH_CHECK_OUT": "2026-12-12",
+            "SMTP_HOST": "smtp.example.test",
+            "SMTP_PORT": "587",
+            "SMTP_USERNAME": "sender",
+            "SMTP_PASSWORD": "test-password",
+            "REPORT_FROM_EMAIL": "sender@example.com",
+            "REPORT_TO_EMAIL": "recipient@example.com",
+        }
+        with tempfile.TemporaryDirectory() as temp_dir:
+            configured["REPORT_DB_PATH"] = os.path.join(temp_dir, "settings.sqlite3")
+            today = date.today()
+            with patch.dict(os.environ, configured, clear=True):
+                with patch(
+                    "automation.get_setting",
+                    side_effect=lambda key: "17:45" if key == "daily_run_time" else None,
+                ):
+                    settings = load_settings()
+
+        self.assertEqual(settings.check_in, today + timedelta(days=1))
+        self.assertEqual(settings.check_out, today + timedelta(days=3))
+        self.assertEqual(settings.daily_time, "17:45")
+        self.assertTrue(settings.rolling_dates)
+
+        next_run = build_monitoring_criteria(settings, today=date(2026, 12, 8))
+        self.assertEqual(next_run.check_in, date(2026, 12, 9))
+        self.assertEqual(next_run.check_out, date(2026, 12, 11))
+
+    def test_explicit_scheduler_dates_override_rolling_defaults_when_enabled(self):
+        configured = {
+            "BROWSERBASE_API_KEY": "test-browser-key",
+            "WATCH_LOCATION": "Toronto, Ontario, Canada",
+            "WATCH_CHECK_IN": "2026-12-20",
+            "WATCH_CHECK_OUT": "2026-12-22",
+            "WATCH_USE_FIXED_DATES": "true",
+            "DAILY_RUN_TIME": "09:00",
+            "SMTP_HOST": "smtp.example.test",
+            "SMTP_PORT": "587",
+            "SMTP_USERNAME": "sender",
+            "SMTP_PASSWORD": "test-password",
+            "REPORT_FROM_EMAIL": "sender@example.com",
+            "REPORT_TO_EMAIL": "recipient@example.com",
+        }
+        with tempfile.TemporaryDirectory() as temp_dir:
+            configured["REPORT_DB_PATH"] = os.path.join(temp_dir, "settings.sqlite3")
+            with patch.dict(os.environ, configured, clear=True):
+                settings = load_settings()
+
+        self.assertEqual(settings.check_in, date(2026, 12, 20))
+        self.assertEqual(settings.check_out, date(2026, 12, 22))
+        self.assertFalse(settings.rolling_dates)
+
     def test_in_app_daily_scheduler_starts_idempotently_and_can_stop(self):
         class FakeJob:
             next_run_time = "next-run"
@@ -190,6 +246,15 @@ class OfferAnalysisAgentTests(unittest.TestCase):
             def get_job(self, job_id):
                 return self.jobs.get(job_id)
 
+            def modify_job(self, job_id, **kwargs):
+                self.jobs[job_id] = FakeJob()
+                return self.jobs[job_id]
+
+            def reschedule_job(self, job_id, trigger):
+                self.trigger = trigger
+                self.jobs[job_id] = FakeJob()
+                return self.jobs[job_id]
+
             def shutdown(self, wait=False):
                 self.running = False
 
@@ -200,7 +265,11 @@ class OfferAnalysisAgentTests(unittest.TestCase):
         service = DailySchedulerService()
         with patch("scheduler_service.BackgroundScheduler", FakeScheduler):
             first = service.start(settings)
-            second = service.start(settings)
+            changed_settings = SimpleNamespace(
+                daily_time="17:45",
+                timezone="America/Toronto",
+            )
+            second = service.start(changed_settings)
             service.stop()
 
         self.assertTrue(first["running"])
@@ -208,6 +277,16 @@ class OfferAnalysisAgentTests(unittest.TestCase):
         self.assertTrue(second["running"])
         self.assertEqual(len(FakeScheduler.instances), 1)
         self.assertEqual(FakeScheduler.instances[0].start_calls, 1)
+        self.assertEqual(
+            str(
+                next(
+                    field
+                    for field in FakeScheduler.instances[0].trigger.fields
+                    if field.name == "hour"
+                )
+            ),
+            "17",
+        )
         self.assertFalse(service.status()["running"])
 
     def test_in_app_scheduler_autostart_respects_pause_setting(self):

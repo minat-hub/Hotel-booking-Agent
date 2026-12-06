@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import csv
 import os
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from io import StringIO
 
 import streamlit as st
@@ -100,6 +100,20 @@ st.markdown(
                 -webkit-text-fill-color: #172b3a !important;
             }
             [data-baseweb="select"] *,
+            [data-baseweb="popover"] [role="listbox"],
+            [data-baseweb="popover"] [data-baseweb="menu"],
+            [data-baseweb="popover"] [role="option"],
+            [data-baseweb="popover"] [role="option"] > div {
+            background-color: #fff !important;
+            color: #172b3a !important;
+            -webkit-text-fill-color: #172b3a !important;
+            }
+
+            [data-baseweb="popover"] [role="option"]:hover,
+            [data-baseweb="popover"] [role="option"][aria-selected="true"] {
+            background-color: #e7f3f1 !important;
+            color: #172b3a !important;
+            }
             [data-baseweb="popover"] *,
             [role="listbox"] *,
             [role="option"] {
@@ -262,6 +276,27 @@ with st.sidebar:
             st.success(f"Daily reports will be sent to {normalized_recipient}.")
 
     st.subheader("Daily hotel monitor")
+    saved_run_time = get_setting("daily_run_time") or os.environ.get(
+        "DAILY_RUN_TIME", "09:00"
+    )
+    try:
+        default_run_time = datetime.strptime(saved_run_time, "%H:%M").time()
+    except ValueError:
+        default_run_time = datetime.strptime("09:00", "%H:%M").time()
+    selected_run_time = st.time_input(
+        "Run every day at",
+        value=default_run_time,
+        help="Uses your computer's local timezone unless SCHEDULE_TIMEZONE is set.",
+    )
+    if st.button("Save schedule time", use_container_width=True):
+        set_setting("daily_run_time", selected_run_time.strftime("%H:%M"))
+        schedule_status = daily_scheduler.start_if_enabled()
+        st.success(f"Daily run time saved: {selected_run_time.strftime('%I:%M %p')}.")
+        if schedule_status.get("running"):
+            st.rerun()
+        elif schedule_status.get("error"):
+            st.warning(schedule_status["error"])
+
     schedule_status = daily_scheduler.status() if schedule_status.get("running") else schedule_status
     if schedule_status.get("running"):
         next_run = schedule_status.get("next_run")
@@ -286,8 +321,8 @@ with st.sidebar:
                 "and saved recipient, then try again."
             )
     st.caption(
-        "The daily scheduler runs inside StayScout "
-        "LaunchAgent setup is needed. Keep this app process running and the computer awake."
+        "The daily scheduler runs inside StayScout; no separate OS scheduler setup is needed. "
+        "Keep this app process running and the computer awake."
     )
 
     st.divider()
@@ -469,7 +504,6 @@ with st.expander("Recent automated reports", expanded=False):
             st.link_button(
                 "Open provider search",
                 report["search_url"],
-                key=f"report-link-{report['id']}",
             )
             st.divider()
 

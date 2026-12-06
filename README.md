@@ -73,15 +73,15 @@ The Python environment is project-local (`.venv`) and managed by uv. The reposit
 
 ## Automatic daily collection and email
 
-The daily scheduler is built into the StayScout app. Once the app is running and its settings are valid, it starts the daily monitor automatically. Use **Pause daily monitor** or **Start daily monitor** in the sidebar to control it. The default schedule is **09:00 in the computer's local timezone**.
+The daily scheduler is built into the StayScout app. Once the app is running and its settings are valid, it starts the daily monitor automatically. Set the time in the sidebar's **Run every day at** picker and select **Save schedule time**; if monitoring is already on, it is rescheduled immediately. Use **Pause daily monitor** or **Start daily monitor** in the sidebar to control it. The initial schedule is **09:00 in the computer's local timezone** (or `SCHEDULE_TIMEZONE` if configured).
 
-1. Copy `.env.example` to `.env` and set `BROWSERBASE_API_KEY`, `WATCH_LOCATION`, `WATCH_CHECK_IN`, and `WATCH_CHECK_OUT`.
+1. Copy `.env.example` to `.env` and set `BROWSERBASE_API_KEY` and `WATCH_LOCATION`.
 2. Fill in the SMTP host, port, username, password, and sender in `.env`. Use an app-specific SMTP password when supported; never commit `.env`. Set the recipient in the dashboard's **Daily email report** panel (or optionally use `REPORT_TO_EMAIL` as a fallback).
 3. Install dependencies with `uv sync`.
 4. Start StayScout normally with `uv run streamlit run app.py`; the sidebar reports whether the daily monitor is running and its next run time.
 5. To test delivery and collection immediately, run `uv run python automation.py --run-now` in a terminal.
 
-Change `DAILY_RUN_TIME` to a 24-hour `HH:MM` time. Optionally set `SCHEDULE_TIMEZONE` to an IANA zone such as `America/Toronto`. The search dates are fixed by `WATCH_CHECK_IN` and `WATCH_CHECK_OUT` until changed. Keep the StayScout process running, the computer awake, and Ollama available: the embedded scheduler stops when the app process exits or the computer sleeps. The dashboard validates and normalizes the recipient's email syntax, then saves it for the scheduler. This verifies formatting only—not that the mailbox exists or can receive mail. Reports are stored in `data/stayscout.sqlite3` and shown in **Recent automated reports**.
+Each scheduled run defaults to checking in tomorrow and checking out three days from that run date (a two-night stay), so dates roll forward automatically—even if old `WATCH_CHECK_IN`/`WATCH_CHECK_OUT` values remain in `.env`. To use fixed dates, set both values and explicitly set `WATCH_USE_FIXED_DATES=true`. `DAILY_RUN_TIME` provides the initial 24-hour `HH:MM` schedule, which can later be changed in the app. Optionally set `SCHEDULE_TIMEZONE` to an IANA zone such as `America/Toronto`. Keep the StayScout process running, the computer awake, and Ollama available: the embedded scheduler stops when the app process exits or the computer sleeps. The dashboard validates and normalizes the recipient's email syntax, then saves it for the scheduler. This verifies formatting only—not that the mailbox exists or can receive mail. Reports are stored in `data/stayscout.sqlite3` and shown in **Recent automated reports**.
 
 ## Notes and limitations
 
