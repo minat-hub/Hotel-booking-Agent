@@ -395,7 +395,7 @@ if submitted:
                     f"{event['rationale']} _{event['observation']}_"
                 ),
             )
-            progress.update(label="Research complete", state="complete", expanded=False)
+            progress.update(label="Agent decision log", state="complete", expanded=False)
         except Exception as exc:
             progress.update(
                 label="Search could not be completed", state="error", expanded=True
@@ -417,12 +417,6 @@ if submitted:
                 st.caption(
                     "The summary is assembled from verified listing fields. "
                 )
-            with st.expander("Agent decision log", expanded=False):
-                for event in result.decision_trace or []:
-                    st.markdown(
-                        f"**Step {event['step']} · {event['action']}** — "
-                        f"{event['rationale']}  \n_{event['observation']}_"
-                    )
             st.link_button(
                 "Open full results on the provider site",
                 page_data.get("final_url") or result.search_url,

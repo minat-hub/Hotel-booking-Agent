@@ -73,7 +73,7 @@ The Python environment is project-local (`.venv`) and managed by uv. The reposit
 
 ## Automatic daily collection and email
 
-The daily scheduler is built into the StayScout app. Once the app is running and its settings are valid, it starts the daily monitor automatically. Set the time in the sidebar's **Run every day at** picker and select **Save schedule time**; if monitoring is already on, it is rescheduled immediately. Use **Pause daily monitor** or **Start daily monitor** in the sidebar to control it. The initial schedule is **09:00 in the computer's local timezone** (or `SCHEDULE_TIMEZONE` if configured).
+The daily scheduler is built into the StayScout app. Once the app is running and its settings are valid, it starts the daily monitor automatically. Set the time in the sidebar's **Run every day at** picker and select **Save schedule time**; if monitoring is already on, it is rescheduled immediately. Use **Pause daily monitor** or **Start daily monitor** in the sidebar to control it. The initial schedule is **09:00 in the computer's local timezone** (or `SCHEDULE_TIMEZONE` if configured). BROWSERBASE_API_KEY can be gotten from here - https://docs.browserbase.com/welcome/getting-started
 
 1. Copy `.env.example` to `.env` and set `BROWSERBASE_API_KEY` and `WATCH_LOCATION`.
 2. Fill in the SMTP host, port, username, password, and sender in `.env`. Use an app-specific SMTP password when supported; never commit `.env`. Set the recipient in the dashboard's **Daily email report** panel (or optionally use `REPORT_TO_EMAIL` as a fallback).
