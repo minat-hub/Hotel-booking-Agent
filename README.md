@@ -1,4 +1,4 @@
-# StayScout — Multi-Agent Hotel Research
+# StayScout - Multi-Agent Hotel Research
 
 StayScout is an agentic-AI proof of concept for researching live hotel listings. A local Ollama language model observes the workflow state and chooses the next action from a constrained list of specialist tools. It has a bounded action loop, can retry an empty provider fetch once, and records its decisions. Hotel data extraction and price/rating ordering remain deterministic so the system never asks the model to invent listing facts. No OpenAI API key is used. Because inference is local, Ollama must be installed and running on the same machine; this avoids hosted-model quotas, but local inference can still be slow on modest hardware.
 
@@ -81,7 +81,7 @@ The daily scheduler is built into the StayScout app. Once the app is running and
 4. Start StayScout normally with `uv run streamlit run app.py`; the sidebar reports whether the daily monitor is running and its next run time.
 5. To test delivery and collection immediately, run `uv run python automation.py --run-now` in a terminal.
 
-Each scheduled run defaults to checking in tomorrow and checking out three days from that run date (a two-night stay), so dates roll forward automatically—even if old `WATCH_CHECK_IN`/`WATCH_CHECK_OUT` values remain in `.env`. To use fixed dates, set both values and explicitly set `WATCH_USE_FIXED_DATES=true`. `DAILY_RUN_TIME` provides the initial 24-hour `HH:MM` schedule, which can later be changed in the app. Optionally set `SCHEDULE_TIMEZONE` to an IANA zone such as `America/Toronto`. Keep the StayScout process running, the computer awake, and Ollama available: the embedded scheduler stops when the app process exits or the computer sleeps. The dashboard validates and normalizes the recipient's email syntax, then saves it for the scheduler. This verifies formatting only—not that the mailbox exists or can receive mail. Reports are stored in `data/stayscout.sqlite3` and shown in **Recent automated reports**.
+Each scheduled run defaults to checking in tomorrow and checking out three days from that run date (a two-night stay), so dates roll forward automatically even if old `WATCH_CHECK_IN`/`WATCH_CHECK_OUT` values remain in `.env`. To use fixed dates, set both values and explicitly set `WATCH_USE_FIXED_DATES=true`. `DAILY_RUN_TIME` provides the initial 24-hour `HH:MM` schedule, which can later be changed in the app. Optionally set `SCHEDULE_TIMEZONE` to an IANA zone such as `America/Toronto`. Keep the StayScout process running, the computer awake, and Ollama available: the embedded scheduler stops when the app process exits or the computer sleeps. The dashboard validates and normalizes the recipient's email syntax, then saves it for the scheduler. This verifies formatting only not that the mailbox exists or can receive mail. Reports are stored in `data/stayscout.sqlite3` and shown in **Recent automated reports**.
 
 ## Notes and limitations
 
